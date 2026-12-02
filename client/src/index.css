@@ -1,0 +1,80 @@
+@import "tailwindcss";
+
+@theme {
+  --font-sans: "Inter", ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+
+  --animate-fade-up: fade-up 0.5s cubic-bezier(0.22, 1, 0.36, 1) both;
+  --animate-fade-in: fade-in 0.35s ease-out both;
+  --animate-slide-in: slide-in 0.4s cubic-bezier(0.22, 1, 0.36, 1) both;
+  --animate-pop: pop 0.5s cubic-bezier(0.34, 1.56, 0.64, 1) both;
+  --animate-float: float 8s ease-in-out infinite;
+
+  @keyframes fade-up { from { opacity: 0; transform: translateY(14px); } to { opacity: 1; transform: none; } }
+  @keyframes fade-in { from { opacity: 0; } to { opacity: 1; } }
+  @keyframes slide-in { from { opacity: 0; transform: translateX(24px); } to { opacity: 1; transform: none; } }
+  @keyframes pop { from { opacity: 0; transform: scale(0.6); } to { opacity: 1; transform: scale(1); } }
+  @keyframes float { 0%, 100% { transform: translateY(0); } 50% { transform: translateY(-14px); } }
+}
+
+@layer base {
+  html { scroll-behavior: smooth; -webkit-tap-highlight-color: transparent; }
+  body { @apply bg-slate-50 font-sans text-slate-700 antialiased; }
+  h1, h2, h3, h4 { @apply tracking-tight text-slate-900; }
+  ::selection { @apply bg-indigo-200 text-indigo-950; }
+  :focus-visible { @apply outline-2 outline-offset-2 outline-indigo-500; }
+  button, a, input, select, textarea { @apply transition-colors duration-150; }
+  @media (prefers-reduced-motion: reduce) {
+    *, *::before, *::after { animation-duration: 0.01ms !important; animation-iteration-count: 1 !important; transition-duration: 0.01ms !important; scroll-behavior: auto !important; }
+  }
+}
+
+/* ---------- Buttons ---------- */
+@utility btn {
+  @apply inline-flex items-center justify-center gap-2 rounded-xl px-5 py-2.5 text-sm font-semibold transition-all duration-200 select-none active:scale-[0.97] disabled:pointer-events-none disabled:opacity-50;
+}
+@utility btn-primary {
+  @apply btn bg-linear-to-r from-indigo-600 to-violet-600 text-white shadow-lg shadow-indigo-600/25 hover:-translate-y-px hover:shadow-xl hover:shadow-indigo-600/30 hover:brightness-110;
+}
+@utility btn-secondary {
+  @apply btn border border-slate-200 bg-white text-slate-700 shadow-sm hover:border-slate-300 hover:bg-slate-50;
+}
+@utility btn-ghost {
+  @apply btn text-slate-600 hover:bg-slate-100;
+}
+@utility btn-danger {
+  @apply btn bg-rose-600 text-white shadow-sm hover:bg-rose-700;
+}
+@utility btn-light {
+  @apply btn bg-white text-indigo-700 shadow-lg shadow-black/10 hover:-translate-y-px hover:bg-indigo-50;
+}
+
+/* ---------- Forms ---------- */
+@utility input {
+  @apply w-full rounded-xl border border-slate-200 bg-white px-4 py-2.5 text-sm text-slate-900 shadow-sm outline-none placeholder:text-slate-400 hover:border-slate-300 focus:border-indigo-500 focus:ring-4 focus:ring-indigo-100;
+}
+@utility label {
+  @apply mb-1.5 block text-sm font-medium text-slate-700;
+}
+
+/* ---------- Surfaces ---------- */
+@utility card {
+  @apply rounded-2xl border border-slate-200/80 bg-white shadow-[0_1px_2px_rgba(15,23,42,0.04),0_10px_30px_-14px_rgba(15,23,42,0.10)];
+}
+@utility card-hover {
+  @apply transition-all duration-300 hover:-translate-y-1 hover:shadow-[0_20px_40px_-16px_rgba(79,70,229,0.28)];
+}
+@utility badge {
+  @apply inline-flex items-center gap-1 rounded-full px-2.5 py-0.5 text-xs font-semibold;
+}
+@utility skeleton {
+  @apply animate-pulse rounded-lg bg-slate-200/80;
+}
+@utility th {
+  @apply px-5 py-3.5 text-xs font-semibold uppercase tracking-wide text-slate-500;
+}
+@utility td {
+  @apply px-5 py-4;
+}
+@utility gradient-text {
+  @apply bg-linear-to-r from-indigo-600 to-violet-600 bg-clip-text text-transparent;
+}
