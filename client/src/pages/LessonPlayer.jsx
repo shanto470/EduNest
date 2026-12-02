@@ -114,7 +114,7 @@ export default function LessonPlayer() {
               {data.quizzes.map((q) => {
                 const inner = (
                   <>
-                    <span className="min-w-0"><span className="block truncate font-medium text-slate-800">{q.title}</span><span className="text-xs text-slate-400">{q.questions.length} questions</span></span>
+                    <span className="min-w-0"><span className="block truncate font-medium text-slate-800">{q.title}</span><span className="text-xs text-slate-400">{q.questionsShown} questions</span></span>
                     {q.best && <span className={`badge shrink-0 ${q.best.passed ? 'bg-emerald-100 text-emerald-700' : 'bg-amber-100 text-amber-800'}`}>Best {q.best.score}/{q.best.total}</span>}
                   </>
                 );

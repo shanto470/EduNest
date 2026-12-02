@@ -2,14 +2,17 @@ import { useState } from 'react';
 import { get, post, errMsg } from '../services/api.js';
 import useFetch from '../utils/useFetch.js';
 import { useToast } from '../context/ToastContext.jsx';
+import { MIN_EXTRA_QUESTIONS } from '../utils/constants.js';
 
 const blankQuestion = () => ({ text: '', options: ['', '', '', ''], correctIndex: 0 });
 
 // FR7: build a multiple-choice quiz attached to the course (and optionally one lesson).
+// The questions form the bank; the instructor picks how many are shown per attempt.
 export default function QuizBuilder({ courseId }) {
   const toast = useToast();
   const [title, setTitle] = useState('');
   const [passMark, setPassMark] = useState(60);
+  const [questionsShown, setQuestionsShown] = useState(1);
   const [lesson, setLesson] = useState('');
   const [questions, setQuestions] = useState([blankQuestion()]);
   const [busy, setBusy] = useState(false);
@@ -27,6 +30,33 @@ export default function QuizBuilder({ courseId }) {
     setQ(i, { options, correctIndex: q.correctIndex === j ? 0 : q.correctIndex > j ? q.correctIndex - 1 : q.correctIndex });
   };
 
+  // --- Validity: Save stays disabled until all of this passes (same rules the server enforces). ---
+  const bankSize = questions.length;
+  const shownRaw = String(questionsShown).trim();
+  const shownNum = Number(shownRaw);
+  const shownValid = shownRaw !== '' && Number.isInteger(shownNum) && shownNum >= 1;
+  const minimumBank = shownValid ? shownNum + MIN_EXTRA_QUESTIONS : null; // bank must be bigger than shown
+  const bankValid = shownValid && bankSize >= minimumBank;
+  const contentValid = questions.every(
+    (q) => q.text.trim() !== '' && q.options.filter((o) => o.trim()).length >= 2 && (q.options[q.correctIndex] ?? '').trim() !== ''
+  );
+  const titleValid = title.trim().length >= 2;
+  const passMarkNum = Number(passMark);
+  const passMarkValid = String(passMark).trim() !== '' && Number.isFinite(passMarkNum) && passMarkNum >= 0 && passMarkNum <= 100;
+  const formValid = titleValid && passMarkValid && shownValid && bankValid && contentValid;
+  // Non-blocking suggestion: a bank at least twice the shown size gives more variety.
+  const wantsBiggerBank = shownValid && bankSize < 2 * shownNum;
+
+  const invalidHint = !shownValid
+    ? 'Questions shown per attempt must be a whole number of at least 1.'
+    : !titleValid
+      ? 'Give the quiz a title of at least 2 characters.'
+      : !passMarkValid
+        ? 'Pass mark must be a number from 0 to 100.'
+        : !bankValid
+          ? `Add ${minimumBank - bankSize} more question(s): the bank must be bigger than the ${shownNum} shown per attempt.`
+          : 'Every question needs text, at least 2 filled options and a filled correct answer.';
+
   const submit = async (e) => {
     e.preventDefault();
     // Drop empty options, keeping the correct answer pointing at the same text.
@@ -37,7 +67,7 @@ export default function QuizBuilder({ courseId }) {
     if (cleaned.some((q) => q.options.length < 2)) return toast.error('Each question needs at least 2 filled options.');
     setBusy(true);
     try {
-      const res = await post(`/courses/${courseId}/quizzes`, { title, passMark: Number(passMark), lesson: lesson || undefined, questions: cleaned });
+      const res = await post(`/courses/${courseId}/quizzes`, { title, passMark: Number(passMark), questionsShown: Number(questionsShown), lesson: lesson || undefined, questions: cleaned });
       toast.success(res.message);
       setTitle(''); setLesson(''); setQuestions([blankQuestion()]); reload();
     } catch (err) { toast.error(errMsg(err)); } finally { setBusy(false); }
@@ -48,14 +78,18 @@ export default function QuizBuilder({ courseId }) {
       <h2 className="text-lg font-bold">Quizzes</h2>
       {data?.quizzes.length === 0 && <p className="text-sm text-slate-500">No quizzes yet.</p>}
       <ul className="space-y-1 text-sm">
-        {data?.quizzes.map((q) => <li key={q._id} className="rounded-xl bg-slate-50 px-4 py-3 font-medium">{q.title} · {q.questions.length} questions · pass mark {q.passMark}%</li>)}
+        {data?.quizzes.map((q) => <li key={q._id} className="rounded-xl bg-slate-50 px-4 py-3 font-medium">{q.title} · bank {q.questionCount} questions · {q.questionsShown} shown per attempt · pass mark {q.passMark}%</li>)}
       </ul>
 
       <form onSubmit={submit} className="space-y-4 rounded-2xl border border-slate-200 bg-slate-50/70 p-5">
         <h3 className="font-semibold">New quiz</h3>
-        <div className="grid gap-3 sm:grid-cols-3">
-          <div className="sm:col-span-3"><label className="label">Quiz title</label><input required minLength={2} className="input" value={title} onChange={(e) => setTitle(e.target.value)} /></div>
+        <div className="grid gap-3 sm:grid-cols-2">
+          <div className="sm:col-span-2"><label className="label">Quiz title</label><input required minLength={2} className="input" value={title} onChange={(e) => setTitle(e.target.value)} /></div>
           <div><label className="label">Pass mark (%)</label><input type="number" min={0} max={100} className="input" value={passMark} onChange={(e) => setPassMark(e.target.value)} /></div>
+          <div>
+            <label className="label">Questions shown per attempt</label>
+            <input type="number" min={1} step={1} className="input" value={questionsShown} onChange={(e) => setQuestionsShown(e.target.value)} aria-describedby="bank-status" />
+          </div>
           <div className="sm:col-span-2">
             <label className="label">Attach to a lesson (optional)</label>
             <select className="input" value={lesson} onChange={(e) => setLesson(e.target.value)}>
@@ -63,6 +97,16 @@ export default function QuizBuilder({ courseId }) {
               {data?.lessons.map((l) => <option key={l._id} value={l._id}>{l.title}</option>)}
             </select>
           </div>
+        </div>
+
+        <div id="bank-status" className="space-y-1 rounded-xl border border-slate-200 bg-white p-3 text-xs">
+          <p className={`font-semibold ${bankValid ? 'text-slate-700' : 'text-rose-600'}`}>
+            Bank: {bankSize} questions, shown: {shownValid ? shownNum : '—'}, minimum required: {shownValid ? minimumBank : '—'}
+          </p>
+          {!formValid && <p className="text-rose-600">{invalidHint}</p>}
+          {wantsBiggerBank && (
+            <p className="text-sky-700">Tip: a bank of at least {2 * shownNum} questions (twice the number shown) gives each attempt a different selection.</p>
+          )}
         </div>
 
         {questions.map((q, i) => (
@@ -84,7 +128,7 @@ export default function QuizBuilder({ courseId }) {
         ))}
         <div className="flex gap-2">
           <button type="button" className="btn-secondary" onClick={() => setQuestions([...questions, blankQuestion()])}>+ Add question</button>
-          <button className="btn-primary" disabled={busy}>{busy ? 'Saving...' : 'Save quiz'}</button>
+          <button className="btn-primary" disabled={busy || !formValid}>{busy ? 'Saving...' : 'Save quiz'}</button>
         </div>
       </form>
     </section>

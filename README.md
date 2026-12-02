@@ -2,8 +2,8 @@
 
 A mini Coursera-style online learning platform (MERN) built for a university software engineering course. **Everything is free to run**: no credit card is needed anywhere.
 
-- **Students** browse and search courses, watch free previews, enroll in free courses, buy paid courses through a *simulated* payment gateway, watch YouTube lessons, read notes, mark progress, take quizzes and get notifications.
-- **Instructors** create courses, set prices, add lessons (YouTube link, text notes, free-preview flag), build quizzes, publish, and see enrolled students.
+- **Students** browse and search courses, watch free previews, enroll in free courses, buy paid courses through a *simulated* payment gateway, watch YouTube lessons, read notes, mark progress, take quizzes (each attempt serves a random selection from the instructor's question bank) and get notifications.
+- **Instructors** create courses, set prices, add lessons (YouTube link, text notes, free-preview flag), build quizzes (a question bank plus how many questions each attempt shows), publish, and see enrolled students.
 - **Admins** approve or remove courses, manage users and see platform statistics.
 
 ## Tech stack
@@ -18,7 +18,7 @@ React (Vite) + React Router + Tailwind CSS v4 + Axios | Node.js + Express + Mong
 ## Folder structure
 ```
 EduNest/
-├── server/   Express API (config, models, middleware, controllers, routes, services, utils, tests, seed.js)
+├── server/   Express API (config, models, middleware, controllers, routes, services, scripts, utils, tests, seed.js)
 ├── client/   Vite React app (components, pages, context, services, utils)
 ├── docs/     SCRUM_BACKLOG.md, API.md
 ├── README.md  SETUP.md  .gitignore

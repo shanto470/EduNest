@@ -7,6 +7,7 @@
     "start": "node server.js",
     "dev": "node --watch server.js",
     "seed": "node seed.js",
+    "migrate:quiz-bank": "node scripts/migrate-quiz-bank.js",
     "test": "node --experimental-vm-modules node_modules/jest/bin/jest.js --runInBand"
   },
   "jest": { "testEnvironment": "node", "transform": {}, "testTimeout": 60000 },

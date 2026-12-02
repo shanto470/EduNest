@@ -12,7 +12,12 @@ const quizSchema = new mongoose.Schema(
     lesson: { type: mongoose.Schema.Types.ObjectId, ref: 'Lesson' }, // optional
     title: { type: String, required: true, trim: true },
     passMark: { type: Number, default: 60, min: 0, max: 100 }, // percent
+    // The question bank. Each attempt serves a random subset of it.
     questions: { type: [questionSchema], validate: (v) => v.length >= 1 },
+    // How many bank questions one attempt serves (whole number, >= 1).
+    // Legacy docs created before the bank feature have no value; callers fall
+    // back to serving the whole bank and scripts/migrate-quiz-bank.js backfills it.
+    questionsShown: { type: Number, min: 1 },
   },
   { timestamps: true }
 );

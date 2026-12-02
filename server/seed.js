@@ -67,10 +67,17 @@ async function main() {
       { title: 'Your first HTML page', url: 'https://www.youtube.com/watch?v=qz0aGYrrlhU', text: 'Key idea: HTML describes structure with tags such as <h1> and <p>.', preview: true },
       { title: 'Styling with CSS', url: 'https://www.youtube.com/watch?v=1PnVor36_40', text: 'CSS selects elements and changes how they look.' },
     ],
-    { title: 'HTML basics check', passMark: 60, questions: [
+    { title: 'HTML basics check', passMark: 60, questionsShown: 5, questions: [
       { text: 'Which tag creates the biggest heading?', options: ['<h6>', '<h1>', '<p>', '<head>'], correctIndex: 1 },
       { text: 'What does CSS control?', options: ['Page structure', 'Database queries', 'Look and layout', 'Server routing'], correctIndex: 2 },
       { text: 'HTML stands for...', options: ['HyperText Markup Language', 'High Tech Modern Language', 'Home Tool Markup Language', 'Hyperlinks and Text Markup Language'], correctIndex: 0 },
+      { text: 'Which tag creates a hyperlink?', options: ['<link>', '<a>', '<href>', '<url>'], correctIndex: 1 },
+      { text: 'Which CSS property changes the text color?', options: ['text-color', 'font-style', 'color', 'foreground'], correctIndex: 2 },
+      { text: 'Which tag defines an ordered (numbered) list?', options: ['<ul>', '<dl>', '<ol>', '<li>'], correctIndex: 2 },
+      { text: 'What does the <img> tag do?', options: ['Defines a table row', 'Inserts an image', 'Creates a text input', 'Opens a new window'], correctIndex: 1 },
+      { text: 'Which length unit is relative to the parent font size?', options: ['px', 'pt', 'em', 'cm'], correctIndex: 2 },
+      { text: 'Which selector targets elements with class="card"?', options: ['#card', 'card', '*', '.card'], correctIndex: 3 },
+      { text: 'What does the alt attribute of an image provide?', options: ['A link target', 'A tooltip delay', 'Alignment of the image', 'Alternative text for the image'], correctIndex: 3 },
     ] }
   );
   const js = await makeCourse(
@@ -81,9 +88,13 @@ async function main() {
       { title: 'Variables and data types', url: 'https://www.youtube.com/watch?v=W6NZfCO5SIk', text: 'Use const by default, let when the value changes.' },
       { title: 'Functions and arrays', text: 'Functions package reusable logic. Arrays hold ordered lists.' },
     ],
-    { title: 'JavaScript warm-up', passMark: 50, questions: [
+    { title: 'JavaScript warm-up', passMark: 50, questionsShown: 3, questions: [
       { text: 'Which keyword declares a constant?', options: ['var', 'let', 'const', 'def'], correctIndex: 2 },
       { text: 'Which method adds an item to the end of an array?', options: ['push', 'pop', 'shift', 'slice'], correctIndex: 0 },
+      { text: 'Which of these is a boolean literal?', options: ['True', 'true', 'TRUE', 'boolean'], correctIndex: 1 },
+      { text: 'What does Array.isArray([]) return?', options: ['false', 'true', 'undefined', '0'], correctIndex: 1 },
+      { text: 'Which method removes the last item of an array and returns it?', options: ['shift', 'slice', 'pop', 'splice'], correctIndex: 2 },
+      { text: 'What is typeof null?', options: ['undefined', 'number', 'null', 'object'], correctIndex: 3 },
     ] }
   );
   await makeCourse(

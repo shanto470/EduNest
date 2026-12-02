@@ -26,9 +26,10 @@ Send the JWT as `Authorization: Bearer <token>`. "optional" in the Role column m
 | PUT | `/lessons/:id` | owner | Edit lesson (FR6) |
 | DELETE | `/lessons/:id` | owner | Delete lesson (FR6) |
 | POST | `/lessons/:id/complete` | enrolled student | Mark lesson complete, returns new percentage (FR17) |
-| POST | `/courses/:id/quizzes` | owner | Create multiple-choice quiz (FR7) |
-| GET | `/courses/:id/quizzes` | enrolled, owner, admin | Quizzes without correct answers |
-| POST | `/quizzes/:id/attempt` | enrolled student | Submit answers; server grades (FR18) |
+| POST | `/courses/:id/quizzes` | owner | Create a quiz: question bank + "questions shown per attempt" (bank must be bigger than shown) (FR7) |
+| GET | `/courses/:id/quizzes` | enrolled, owner, admin | Quiz metadata + best score; never the bank or the correct answers |
+| POST | `/quizzes/:id/start` | enrolled student | Start or resume an attempt; the server rolls a random subset of the bank (refresh keeps the same roll) |
+| POST | `/quizzes/:id/attempt` | enrolled student | Submit `[{ questionId, optionIndex }]` for the served questions; server grades only those, once (FR18) |
 | POST | `/courses/:id/enroll` | student | One-click enroll, free courses only (FR12) |
 | GET | `/enrollments/mine` | student | My Courses with progress (FR15) |
 | POST | `/courses/:id/checkout` | student | Start a purchase, creates a pending payment (FR13) |

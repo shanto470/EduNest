@@ -1,10 +1,14 @@
 import { jest } from '@jest/globals';
 import request from 'supertest';
 import bcrypt from 'bcryptjs';
+import mongoose from 'mongoose';
 import { startDb, stopDb, clearDb } from './setup.js';
 import app from '../app.js';
 import User from '../models/User.js';
 import Enrollment from '../models/Enrollment.js';
+import Quiz from '../models/Quiz.js';
+import QuizAttempt from '../models/QuizAttempt.js';
+import { migrateQuizBank } from '../scripts/migrate-quiz-bank.js';
 import { extractVideoId } from '../utils/youtube.js';
 
 const api = request(app);
@@ -152,14 +156,25 @@ describe('Learning flow', () => {
     expect(mine.body.data.enrollments[0].progress.percentage).toBe(100);
 
     const q = await api.post(`/api/courses/${course._id}/quizzes`).set(auth(inst.token)).send({
-      title: 'Quiz one', passMark: 50,
+      title: 'Quiz one', passMark: 50, questionsShown: 1,
       questions: [{ text: '1+1?', options: ['1', '2'], correctIndex: 1 }, { text: '2+2?', options: ['4', '5'], correctIndex: 0 }],
     });
     expect(q.status).toBe(201);
     const list = await api.get(`/api/courses/${course._id}/quizzes`).set(auth(st.token));
     expect(JSON.stringify(list.body)).not.toMatch(/correctIndex/);
-    const attempt = await api.post(`/api/quizzes/${list.body.data.quizzes[0]._id}/attempt`).set(auth(st.token)).send({ answers: [1, 1] });
-    expect(attempt.body.data).toMatchObject({ score: 1, total: 2, passed: true });
+    expect(list.body.data.quizzes[0].questions).toBeUndefined(); // the bank never leaves the server
+
+    const quizId = list.body.data.quizzes[0]._id;
+    const start = await api.post(`/api/quizzes/${quizId}/start`).set(auth(st.token));
+    expect(start.status).toBe(200);
+    expect(start.body.data.questions).toHaveLength(1);
+    expect(JSON.stringify(start.body)).not.toMatch(/correctIndex/);
+    const served = start.body.data.questions[0];
+    const rightOption = served.text === '1+1?' ? 1 : 0; // pick the correct answer whichever question was rolled
+    const attempt = await api.post(`/api/quizzes/${quizId}/attempt`).set(auth(st.token)).send({
+      answers: [{ questionId: served._id, optionIndex: rightOption }],
+    });
+    expect(attempt.body.data).toMatchObject({ score: 1, total: 1, passed: true });
     expect(JSON.stringify(attempt.body)).not.toMatch(/correctIndex/);
 
     await api.post(`/api/courses/${course._id}/lessons`).set(auth(inst.token)).send({ title: 'Three', textContent: 'c' });
@@ -177,5 +192,143 @@ describe('Learning flow', () => {
     const c = (await api.post('/api/courses').set(auth(a.token)).send({ title: 'Mine', description: 'Owned by instructor one.', category: 'Web' })).body.data.course;
     expect((await api.put(`/api/courses/${c._id}`).set(auth(b.token)).send({ title: 'Hacked' })).status).toBe(403);
     expect((await api.post('/api/courses').set(auth(st.token)).send({ title: 'Nope', description: 'Students cannot do this.', category: 'Web' })).status).toBe(403);
+  });
+});
+
+describe('Quiz question bank', () => {
+  const bank = [
+    { text: '1+1?', options: ['1', '2'], correctIndex: 1 },
+    { text: '2+2?', options: ['4', '5'], correctIndex: 0 },
+  ];
+  const answersFor = (questions) => {
+    const correct = { '1+1?': 1, '2+2?': 0, 'Old one?': 0, 'Old two?': 1, 'Old three?': 1 };
+    return questions.map((q) => ({ questionId: q._id, optionIndex: correct[q.text] }));
+  };
+
+  async function setupBankQuiz(questionsShown = 1) {
+    const { inst, course } = await setupCourse(0);
+    const st = await signup('student');
+    expect((await api.post(`/api/courses/${course._id}/enroll`).set(auth(st.token))).status).toBe(201);
+    const quiz = (
+      await api.post(`/api/courses/${course._id}/quizzes`).set(auth(inst.token)).send({ title: 'Bank quiz', passMark: 50, questionsShown, questions: bank })
+    ).body.data.quiz;
+    return { inst, course, st, quiz };
+  }
+
+  test('create enforces bank size > questions shown', async () => {
+    const { inst, course } = await setupCourse(0);
+    const post = (body) => api.post(`/api/courses/${course._id}/quizzes`).set(auth(inst.token)).send(body);
+
+    const tooSmall = await post({ title: 'Too small', questionsShown: 2, questions: bank });
+    expect(tooSmall.status).toBe(400);
+    expect(tooSmall.body.message).toMatch(/at least 3 questions/);
+
+    const missing = await post({ title: 'No shown', questions: bank });
+    expect(missing.status).toBe(400);
+    expect(missing.body.message).toMatch(/whole number/);
+
+    const zero = await post({ title: 'Zero shown', questionsShown: 0, questions: bank });
+    expect(zero.status).toBe(400);
+
+    const good = await post({ title: 'Fine', questionsShown: 1, questions: bank });
+    expect(good.status).toBe(201);
+    expect(good.body.data.quiz.questionsShown).toBe(1);
+    expect(good.body.data.quiz.questionCount).toBe(2);
+  });
+
+  test('start rolls a random subset, resume keeps it, submit grades only what was served', async () => {
+    const { course, st, quiz } = await setupBankQuiz(1);
+
+    const list = await api.get(`/api/courses/${course._id}/quizzes`).set(auth(st.token));
+    const meta = list.body.data.quizzes[0];
+    expect(meta.questions).toBeUndefined(); // no bank for students
+    expect(meta.questionsShown).toBe(1);
+    expect(meta.questionCount).toBe(2);
+    expect(JSON.stringify(list.body)).not.toMatch(/correctIndex/);
+
+    const start = await api.post(`/api/quizzes/${quiz._id}/start`).set(auth(st.token));
+    expect(start.status).toBe(200);
+    expect(start.body.data.resumed).toBe(false);
+    expect(start.body.data.questions).toHaveLength(1);
+    expect(JSON.stringify(start.body)).not.toMatch(/correctIndex/);
+
+    // Refresh mid-quiz: the same rolled questions come back, no re-roll.
+    const resume = await api.post(`/api/quizzes/${quiz._id}/start`).set(auth(st.token));
+    expect(resume.body.data.resumed).toBe(true);
+    expect(resume.body.data.questions.map((q) => q._id)).toEqual(start.body.data.questions.map((q) => q._id));
+
+    const served = start.body.data.questions[0];
+    const doc = await Quiz.findById(quiz._id);
+    const unserved = doc.questions.find((q) => String(q._id) !== String(served._id));
+
+    // Answers for questions that were not served are rejected.
+    const wrongQuestion = await api.post(`/api/quizzes/${quiz._id}/attempt`).set(auth(st.token)).send({
+      answers: [{ questionId: unserved._id, optionIndex: 0 }],
+    });
+    expect(wrongQuestion.status).toBe(400);
+    expect(wrongQuestion.body.message).toMatch(/not served/);
+
+    // Duplicate answers are rejected.
+    const dup = await api.post(`/api/quizzes/${quiz._id}/attempt`).set(auth(st.token)).send({
+      answers: [{ questionId: served._id, optionIndex: 0 }, { questionId: served._id, optionIndex: 1 }],
+    });
+    expect(dup.status).toBe(400);
+
+    // The server grades only the served question.
+    const done = await api.post(`/api/quizzes/${quiz._id}/attempt`).set(auth(st.token)).send({ answers: answersFor([served]) });
+    expect(done.body.data).toMatchObject({ score: 1, total: 1, passed: true });
+
+    // Submitting the same attempt again is rejected.
+    const again = await api.post(`/api/quizzes/${quiz._id}/attempt`).set(auth(st.token)).send({ answers: answersFor([served]) });
+    expect(again.status).toBe(409);
+
+    // A retake opens a fresh attempt with a new roll.
+    const retake = await api.post(`/api/quizzes/${quiz._id}/start`).set(auth(st.token));
+    expect(retake.body.data.resumed).toBe(false);
+    expect(retake.body.data.questions).toHaveLength(1);
+  });
+
+  test('submitting before starting is rejected', async () => {
+    const { st, quiz } = await setupBankQuiz(1);
+    const res = await api.post(`/api/quizzes/${quiz._id}/attempt`).set(auth(st.token)).send({
+      answers: [{ questionId: new mongoose.Types.ObjectId(), optionIndex: 0 }],
+    });
+    expect(res.status).toBe(400);
+    expect(res.body.message).toMatch(/Start the quiz/);
+  });
+
+  test('migration backfills legacy quizzes and attempts, and they keep working', async () => {
+    const { course } = await setupCourse(0);
+    const st = await signup('student');
+    await api.post(`/api/courses/${course._id}/enroll`).set(auth(st.token));
+
+    // A pre-bank quiz: no questionsShown (raw insert skips mongoose defaults).
+    const legacyQuestions = [
+      { _id: new mongoose.Types.ObjectId(), text: 'Old one?', options: ['a', 'b'], correctIndex: 0 },
+      { _id: new mongoose.Types.ObjectId(), text: 'Old two?', options: ['a', 'b'], correctIndex: 1 },
+      { _id: new mongoose.Types.ObjectId(), text: 'Old three?', options: ['a', 'b'], correctIndex: 1 },
+    ];
+    const { insertedId } = await Quiz.collection.insertOne({
+      course: new mongoose.Types.ObjectId(course._id), title: 'Legacy quiz', passMark: 60, questions: legacyQuestions,
+    });
+    // A legacy attempt: graded the moment it was created, so no status/servedQuestions.
+    await QuizAttempt.collection.insertOne({
+      student: new mongoose.Types.ObjectId(st.user._id), quiz: insertedId, answers: [0, 1, 1], score: 3, total: 3, passed: true, attemptedAt: new Date(),
+    });
+
+    const first = await migrateQuizBank();
+    expect(first).toEqual({ quizzesBackfilled: 1, attemptsMarked: 1 });
+    expect(await migrateQuizBank()).toEqual({ quizzesBackfilled: 0, attemptsMarked: 0 }); // re-running is a no-op
+
+    const list = await api.get(`/api/courses/${course._id}/quizzes`).set(auth(st.token));
+    const meta = list.body.data.quizzes.find((q) => String(q._id) === String(insertedId));
+    expect(meta.questionsShown).toBe(3); // legacy quizzes keep showing their whole bank
+    expect(meta.best).toEqual({ score: 3, total: 3, passed: true }); // old attempts still count
+
+    const start = await api.post(`/api/quizzes/${insertedId}/start`).set(auth(st.token));
+    expect(start.status).toBe(200);
+    expect(start.body.data.questions).toHaveLength(3);
+    const done = await api.post(`/api/quizzes/${insertedId}/attempt`).set(auth(st.token)).send({ answers: answersFor(start.body.data.questions) });
+    expect(done.body.data).toMatchObject({ score: 3, total: 3, passed: true });
   });
 });

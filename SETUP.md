@@ -97,6 +97,8 @@ npm run seed
 ```
 This creates the admin, a demo instructor, two students and a few sample courses. To wipe everything and start clean, run `npm run seed -- --reset` (careful: this deletes all data).
 
+**Upgrading an existing database?** Run `npm run migrate:quiz-bank` (in `server`). It backfills the quiz question-bank fields on old quizzes and attempts, keeps old quizzes serving their whole bank, and is safe to run repeatedly — running it twice changes nothing.
+
 ## 8. Run the app
 ```
 # Terminal 1, in server/

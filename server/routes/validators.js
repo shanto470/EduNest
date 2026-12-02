@@ -61,12 +61,19 @@ export const createQuizRules = [
   body('title').trim().isLength({ min: 2, max: 120 }).withMessage('Quiz title is required.'),
   body('passMark').optional().isInt({ min: 0, max: 100 }).withMessage('Pass mark must be 0 to 100.').toInt(),
   body('lesson').optional({ values: 'falsy' }).isMongoId().withMessage('Invalid lesson id.'),
+  body('questionsShown').isInt({ min: 1 }).withMessage('Questions shown per attempt must be a whole number of at least 1.').toInt(),
   body('questions').isArray({ min: 1 }).withMessage('Add at least one question.'),
   body('questions.*.text').trim().notEmpty().withMessage('Every question needs text.'),
   body('questions.*.options').isArray({ min: 2, max: 6 }).withMessage('Each question needs 2 to 6 options.'),
   body('questions.*.options.*').isString().trim().notEmpty().withMessage('Options cannot be empty.'),
   body('questions.*.correctIndex').isInt({ min: 0 }).withMessage('Choose the correct option for every question.').toInt(),
 ];
-export const attemptRules = [idParam, body('answers').isArray({ min: 1 }).withMessage('answers must be a list.'), body('answers.*').isInt({ min: 0 }).withMessage('Answers must be option numbers.').toInt()];
+export const startRules = [idParam];
+export const attemptRules = [
+  idParam,
+  body('answers').isArray({ min: 1 }).withMessage('answers must be a list.'),
+  body('answers.*.questionId').isMongoId().withMessage('Invalid question id.'),
+  body('answers.*.optionIndex').isInt({ min: 0 }).withMessage('Answers must be option numbers.').toInt(),
+];
 
 export const confirmRules = [idParam, body('outcome').isIn(['success', 'failure']).withMessage('outcome must be "success" or "failure".')];
